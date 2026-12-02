@@ -31,8 +31,8 @@
     <link rel="icon" href="/favicon-abda67115393edfc.svg" integrity="sha384-ZGzeTOQs3wcOQN0dKMFJzRUeuSVyV8ZqQvQRy6Oic9Z01LpcmL+l693XHJwxJk0m"/>
     
 <script type="module">
-import init, * as bindings from '/illumia-web-1d51081cb6368eba.js';
-const wasm = await init({ module_or_path: '/illumia-web-1d51081cb6368eba_bg.wasm' });
+import init, * as bindings from '/illumia-web-f400f4f8b20b33df.js';
+const wasm = await init({ module_or_path: '/illumia-web-f400f4f8b20b33df_bg.wasm' });
 
 
 window.wasmBindings = bindings;
@@ -57,7 +57,7 @@ dispatchEvent(new CustomEvent("TrunkApplicationStarted", {detail: {wasm}}));
     <link rel="preload" href="fonts/NotoSansMono-Regular.ttf" as="fetch" crossorigin />
     <link rel="preload" href="fonts/NotoSansSymbols2-Regular.ttf" as="fetch" crossorigin />
     <link rel="preload" href="fonts/NotoSansMath-Regular.ttf" as="fetch" crossorigin />
-  <link rel="modulepreload" href="/illumia-web-1d51081cb6368eba.js" crossorigin="anonymous" integrity="sha384-P6J15c6i3Y/vTL+hpiEJzQX6tyO0QhPR0BKR0qEXR/H1Lg+FoAiRVJkl1iJ81F1l"><link rel="modulepreload" href="/snippets/illumia-b890f23b8608ce70/src/storage/web.js" crossorigin="anonymous" integrity="sha384-D9XS3WvJNuqaf8qwxdconQdNe7ffZggeeo02ZW4TQRDuFIY+7th03SfF8pFsjseh"><link rel="preload" href="/illumia-web-1d51081cb6368eba_bg.wasm" crossorigin="anonymous" integrity="sha384-e9p15zMx9F7dEkYVF2ScXNZG9g5NnJzMNXYnuOOEYrIDOdugcQ1xlzB75EPa0Q+E" as="fetch" type="application/wasm"></head>
+  <link rel="modulepreload" href="/illumia-web-f400f4f8b20b33df.js" crossorigin="anonymous" integrity="sha384-wwnz2Lgl5c3nrTerhKFpNT7R6ynVHQ+G/bUDJrTrr7Dw6l4r8+POqXSYoZ4OJRML"><link rel="modulepreload" href="/snippets/illumia-b890f23b8608ce70/src/storage/web.js" crossorigin="anonymous" integrity="sha384-D9XS3WvJNuqaf8qwxdconQdNe7ffZggeeo02ZW4TQRDuFIY+7th03SfF8pFsjseh"><link rel="preload" href="/illumia-web-f400f4f8b20b33df_bg.wasm" crossorigin="anonymous" integrity="sha384-NdjljpHzo8LiyxwbLI1DYIdih5wWgrsN3/BEOaBOXnrthvnKzp2IcsNzyObm3aIR" as="fetch" type="application/wasm"></head>
   <body>
     <div id="no-webgpu">
       Illumia renders with WebGPU, which this browser doesn't support (or has
