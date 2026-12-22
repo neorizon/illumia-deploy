@@ -148,8 +148,10 @@ export async function illumia_open_file() {
     if (isAbort(err)) return null;
     throw err;
   }
+  const key = await rememberHandle(handle);
+  await written(key);
   const file = await handle.getFile();
-  return { name: file.name, key: await rememberHandle(handle), text: await file.text() };
+  return { name: file.name, key, text: await file.text() };
 }
 
 /// Reopens a previously stored file by its key.
@@ -157,48 +159,105 @@ export async function illumia_open_key(key) {
   const handle = await getHandle(key);
   if (!handle) throw new DOMException("This file is no longer available here. Open it again from disk.", "NotFoundError");
   if (!(await permitted(handle, "read"))) throw new DOMException("Permission to read the file was denied.", "NotAllowedError");
+  await written(key);
   const file = await handle.getFile();
   return { name: file.name, key, text: await file.text() };
 }
 
-/// Writes `text` to the file stored under `key`, or — with no key — to a
-/// file the user picks. Resolves to `{ name, key }`, or `null` if the picker
-/// was dismissed. Without a save picker at all, downloads the file instead
-/// (and resolves with a `null` key: there's no way back to it).
-export async function illumia_save(key, suggestedName, text) {
+/// Where Save writes: the file stored under `key`, allowed to be written to (asking: this
+/// follows a click or key press), or — with no key — a file the user picks. Resolves to
+/// `{ name, key }`, or `null` if the picker was dismissed. Without a save picker at all, the
+/// file's downloaded instead (`key` `null`: there's no way back to it). Nothing's written yet:
+/// see `illumia_save_begin`.
+export async function illumia_save_target(key, suggestedName) {
   let handle = key ? await getHandle(key) : null;
   if (handle) {
     if (!(await permitted(handle, "readwrite"))) throw new Error("Permission to write the file was denied.");
-  } else {
-    if (!window.showSaveFilePicker) {
-      download(suggestedName, text);
-      return { name: suggestedName, key: null };
-    }
-    try {
-      handle = await window.showSaveFilePicker({ suggestedName, types: TYPES });
-    } catch (err) {
-      if (isAbort(err)) return null;
-      throw err;
-    }
-    key = await rememberHandle(handle);
+    return { name: handle.name, key };
   }
-  const writable = await handle.createWritable();
-  await writable.write(text);
-  await writable.close();
-  return { name: handle.name, key };
+  if (!window.showSaveFilePicker) return { name: suggestedName, key: null };
+  try {
+    handle = await window.showSaveFilePicker({ suggestedName, types: TYPES });
+  } catch (err) {
+    if (isAbort(err)) return null;
+    throw err;
+  }
+  return { name: handle.name, key: await rememberHandle(handle) };
 }
 
-/// Writes `text` to the file stored under `key` if writing to it is already
-/// allowed — never asking, since an auto-save runs off a timer, not a click.
-/// Resolves to whether it wrote.
-export async function illumia_auto_save(key, text) {
-  const handle = await getHandle(key);
-  if (!handle) throw new Error("The file is no longer available.");
-  if ((await handle.queryPermission({ mode: "readwrite" })) !== "granted") return false;
-  const writable = await handle.createWritable();
-  await writable.write(text);
-  await writable.close();
-  return true;
+/// Saves under way, by number: each its file's key and its writable (`null` where writing isn't
+/// allowed), once every write so far is done.
+const saves = new Map();
+let lastSave = 0;
+/// Saves being closed, by their file's key: reading the file waits for them (`written`).
+const closing = new Map();
+
+/// Waits for the saves to the file stored under `key` being closed, so what's read is what
+/// they wrote.
+async function written(key) {
+  while (closing.has(key)) await closing.get(key).catch(() => {});
+}
+
+/// What a file with no handle is written to: downloaded as `name` once whole.
+function downloadWritable(name) {
+  const parts = [];
+  return {
+    write: async (text) => parts.push(text),
+    close: async () => download(name, new Blob(parts)),
+    abort: async () => {},
+  };
+}
+
+/// Starts writing the file stored under `key` if writing to it is allowed already — never
+/// asking, since an auto-save runs off a timer, not a click (a save asked first:
+/// `illumia_save_target`) — a part at a time (`illumia_save_write`), the file changed only once
+/// it's whole (`illumia_save_finish`). With no key, it's downloaded as `name` then. Returns
+/// the save's number.
+export function illumia_save_begin(key, name) {
+  const id = ++lastSave;
+  const opened = (async () => {
+    if (!key) return downloadWritable(name);
+    const handle = await getHandle(key);
+    if (!handle) throw new Error("The file is no longer available.");
+    if ((await handle.queryPermission({ mode: "readwrite" })) !== "granted") return null;
+    return handle.createWritable();
+  })();
+  saves.set(id, { key, written: opened });
+  return id;
+}
+
+/// Writes `text` on, after what's written already.
+export function illumia_save_write(id, text) {
+  const save = saves.get(id);
+  if (!save) return;
+  save.written = save.written.then(async (writable) => {
+    if (writable) await writable.write(text);
+    return writable;
+  });
+}
+
+/// Done writing: resolves to whether it wrote (writing was allowed).
+export async function illumia_save_finish(id) {
+  const save = saves.get(id);
+  saves.delete(id);
+  const closed = (async () => {
+    const writable = await save.written;
+    if (!writable) return false;
+    await writable.close();
+    return true;
+  })();
+  if (save.key) {
+    closing.set(save.key, closed);
+    closed.finally(() => closing.get(save.key) === closed && closing.delete(save.key)).catch(() => {});
+  }
+  return closed;
+}
+
+/// Given up: what's written is thrown away, the file left as it was.
+export function illumia_save_abort(id) {
+  const save = saves.get(id);
+  saves.delete(id);
+  save?.written.then((writable) => writable?.abort(), () => {});
 }
 
 function download(name, text, type = "application/json") {
